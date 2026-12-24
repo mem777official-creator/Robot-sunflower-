@@ -1242,12 +1242,14 @@ def on_cb(call):
         confirm(cid, mid, uid, OFFICIAL_JOBS[k][0], "ojob", k, "official_jobs")
     elif d == "act:dorm":
         confirm(cid, mid, uid, "Отдохнуть в общаге (400)", "dorm", None, "dorm")
-
+        
+threading.Thread(target=start_http, daemon=True).start()
 init_db()
 print("РП-бот запущен!")
 while True:
     try:
-        bot.infinity_polling(timeout=20, long_polling_timeout=10, skip_pending=True)
+        bot.infinity_polling(timeout=20, long_polling_timeout=20)
     except Exception as e:
         print("Переподключение:", e)
         time.sleep(3)
+        
