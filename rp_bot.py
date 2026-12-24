@@ -468,10 +468,10 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
             f"Баланс: {u['money']} солн. | Казна ЦБ: {tr}\n"
             f"Шанс 40% на выигрыш x1.5 (налог 10% с выигрыша в казну), 60% проигрыш. Своя ставка: до 50000."
         )
-        for bet in (250, 500, 1000, 2500):
+      for bet in (250, 500, 1000, 2500):
             kb.add(types.InlineKeyboardButton(f"Ставка {bet} солнышек", callback_data=f"act:casino:{bet}"))
-        kb.add(types.InlineKeyboardButton("Своя ставка (до 50000)", callback_data="inp:casino_custom"))
-        kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
+      kb.add(types.InlineKeyboardButton("Своя ставка (до 50000)", callback_data="inp:casino_custom"))
+      kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "admin" and adm:
         tr = int(state_val("treasury"))
         with db_lock, db() as c:
