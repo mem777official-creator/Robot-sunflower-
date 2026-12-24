@@ -463,7 +463,7 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
         kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "casino":
       tr = int(state_val("treasury"))
-        txt = (
+      txt = (
             f"{pref}Казино Солнцеграда\n"
             f"Баланс: {u['money']} солн. | Казна ЦБ: {tr}\n"
             f"Шанс 40% на выигрыш x1.5 (налог 10% с выигрыша в казну), 60% проигрыш. Своя ставка: до 50000."
