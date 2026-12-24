@@ -793,7 +793,7 @@ def run_action(tg_user, act, payload):
                 (uid, float(amt), now, now, now + 1728000),
             )
         elif act == "pay_loan":
-        pay = rem_int if raw == "all" else min(rem_int, int(raw))
+            pay = rem_int if raw == "all" else min(rem_int, int(raw))
             if pay <= 0 or u["money"] < pay:
                 return "Действие невозможно."
             c.execute("UPDATE users SET money = money - ? WHERE user_id = ?", (pay, uid))
