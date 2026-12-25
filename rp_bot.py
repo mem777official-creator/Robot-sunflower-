@@ -801,15 +801,16 @@ def run_action(tg_user, act, payload):
             c.execute("DELETE FROM loans WHERE id = ?", (ln["id"],))
         else:
             c.execute("UPDATE loans SET remaining = remaining - ? WHERE id = ?", (pay, ln["id"]))
-            if sol <= 0 or u["money"] < sol:
-                return "Действие невозможно."
-            rate = c.execute("SELECT v FROM state WHERE k = 'kotollar_rate'").fetchone()["v"]
-            tax = int(round(sol * 0.1))
-            c.execute(
-                "UPDATE users SET money = money - ?, kotollars = kotollars + ? WHERE user_id = ?",
-                (sol, (sol - tax) / rate, uid),
-            )
-            c.execute("UPDATE state SET v = v + ? WHERE k = 'treasury'", (float(tax),))
+    elif act == "buy_kot":
+        if sol <= 0 or u["money"] < sol:
+            return "Действие невозможно."
+        rate = c.execute("SELECT v FROM state WHERE k = 'rate'").fetchone()[0]
+        tax = int(round(sol * 0.1))
+        c.execute(
+            "UPDATE users SET money = money - ?, kotollars = kotollars + ? WHERE user_id = ?",
+            (sol, (sol - tax) / rate, uid)
+        )
+        c.execute("UPDATE state SET v = v + ? WHERE k = 'treasury'", (tax,))
         elif act == "sell_kot":
             kot = float(payload)
             if kot <= 0 or u["kotollars"] < kot:
