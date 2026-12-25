@@ -792,17 +792,15 @@ def run_action(tg_user, act, payload):
                 "VALUES (?, ?, ?, ?, ?)",
                 (uid, float(amt), now, now, now + 1728000),
             )
-        elif act == "pay_loan":
-            pay = rem_int if raw == "all" else min(rem_int, int(raw))
-            if pay <= 0 or u["money"] < pay:
-                return "Действие невозможно."
-            c.execute("UPDATE users SET money = money - ? WHERE user_id = ?", (pay, uid))
-            if ln["remaining"] - pay <= 0.5:
-                c.execute("DELETE FROM loans WHERE id = ?", (lid,))
-            else:
-                c.execute("UPDATE loans SET remaining = remaining - ? WHERE id = ?", (pay, lid))
-        elif act == "buy_kot":
-            sol = int(payload)
+    elif act == "pay_loan":
+        pay = rem_int if raw == "all" else min(rem_int, int(raw))
+        if pay <= 0 or u["money"] < pay:
+            return "Действие невозможно."
+        c.execute("UPDATE users SET money = money - ? WHERE user_id = ?", (pay, uid))
+        if ln["remaining"] - pay <= 0.5:
+            c.execute("DELETE FROM loans WHERE id = ?", (ln["id"],))
+        else:
+            c.execute("UPDATE loans SET remaining = remaining - ? WHERE id = ?", (pay, ln["id"]))
             if sol <= 0 or u["money"] < sol:
                 return "Действие невозможно."
             rate = c.execute("SELECT v FROM state WHERE k = 'kotollar_rate'").fetchone()["v"]
