@@ -462,26 +462,29 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
         kb.add(types.InlineKeyboardButton("Открыть инвентарь", callback_data="nav:inv"))
         kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "casino":
-      tr = int(state_val("treasury"))
-      txt = (
+        tr = int(state_val("treasury"))
+        txt = (
             f"{pref}Казино Солнцеграда\n"
             f"Баланс: {u['money']} солн. | Казна ЦБ: {tr}\n"
             f"Шанс 40% на выигрыш x1.5 (налог 10% с выигрыша в казну), 60% проигрыш. Своя ставка: до 50000."
         )
-      for bet in (250, 500, 1000, 2500):
+        for bet in (250, 500, 1000, 2500):
             kb.add(types.InlineKeyboardButton(f"Ставка {bet} солнышек", callback_data=f"act:casino:{bet}"))
-      kb.add(types.InlineKeyboardButton("Своя ставка (до 50000)", callback_data="inp:casino_custom"))
-      kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
+        kb.add(types.InlineKeyboardButton("Своя ставка (до 50000)", callback_data="inp:casino_custom"))
+        kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "admin" and adm:
         tr = int(state_val("treasury"))
+        dm = int(state_val("ded_moroz_fund"))
         with db_lock, db() as c:
             total_users = c.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
         txt = (
             f"{pref}Пульт Главного\n"
             f"Казна ЦБ (из налогов 10%): {tr} солнышек\n"
+            f"🎅 Фонд Деда Мороза: {dm} солнышек\n"
             f"Игроков в базе: {total_users}\n"
             f"Курс котоллара: {state_val('kotollar_rate'):.2f}"
         )
+        kb.add(types.InlineKeyboardButton("🎅 Окно Деда Мороза", callback_data="nav:ded_moroz"))
         kb.add(types.InlineKeyboardButton("Вывести из казны ЦБ себе", callback_data="inp:admin_mint"))
         kb.add(types.InlineKeyboardButton("Выдать игроку солнышки из казны", callback_data="inp:admin_grant"))
         kb.add(types.InlineKeyboardButton("Выдать игроку честь", callback_data="inp:admin_honor"))
@@ -489,6 +492,23 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
         kb.add(types.InlineKeyboardButton("Лидерборд (честь)", callback_data="nav:top"))
         kb.add(types.InlineKeyboardButton("Лидерборд (деньги и кредиты)", callback_data="nav:fin_top"))
         kb.add(types.InlineKeyboardButton("Панель администратора", callback_data="nav:god"))
+        kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
+    elif menu == "ded_moroz" and adm:
+        tr = int(state_val("treasury"))
+        dm = int(state_val("ded_moroz_fund"))
+        with db_lock, db() as c:
+            active_cnt = c.execute("SELECT COUNT(*) AS cnt FROM users WHERE disqualified = 0").fetchone()["cnt"]
+        per_player = (dm // active_cnt) if active_cnt > 0 else 0
+        txt = (
+            f"{pref}🎅 Окно Деда Мороза (секретный пульт Главного)\n"
+            f"Фонд Деда Мороза: {dm} солнышек\n"
+            f"Казна ЦБ: {tr} солнышек\n"
+            f"Активных граждан: {active_cnt} (по {per_player} солн. каждому при раздаче)"
+        )
+        kb.add(types.InlineKeyboardButton("Пополнить фонд из казны ЦБ", callback_data="inp:dm_from_treasury"))
+        kb.add(types.InlineKeyboardButton("Пополнить фонд из воздуха", callback_data="inp:dm_from_air"))
+        kb.add(types.InlineKeyboardButton("🎁 Раздать фонд поровну всем игрокам", callback_data="act:dm_distribute"))
+        kb.add(types.InlineKeyboardButton("Назад в пульт", callback_data="nav:admin"))
         kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "god" and adm:
         rate = state_val("kotollar_rate")
@@ -500,12 +520,14 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
         kb.add(types.InlineKeyboardButton("Принудительно списать солнышки", callback_data="inp:god_take_money"))
         kb.add(types.InlineKeyboardButton("Выдать котоллары из воздуха", callback_data="inp:god_kot"))
         kb.add(types.InlineKeyboardButton("Выдать честь из воздуха", callback_data="inp:god_honor"))
+        kb.add(types.InlineKeyboardButton("Выдать кейсы из воздуха", callback_data="inp:god_cases"))
         kb.add(types.InlineKeyboardButton("Закрыть любой кредит по #ID", callback_data="inp:god_close_loan"))
         kb.add(types.InlineKeyboardButton("Снять варны и бан игрока", callback_data="inp:god_unban"))
         kb.add(types.InlineKeyboardButton("Котоллар дороже (+25%)", callback_data="act:god_rate:up"))
         kb.add(types.InlineKeyboardButton("Котоллар дешевле (-25%)", callback_data="act:god_rate:down"))
         kb.add(types.InlineKeyboardButton("Событие: Валюта слабеет (x3)", callback_data="act:god_event:weak"))
         kb.add(types.InlineKeyboardButton("Событие: Котоллар рухнул (/4)", callback_data="act:god_event:crash"))
+        kb.add(types.InlineKeyboardButton("⚠️ ВАЙП БАЗЫ ДАННЫХ", callback_data="act:god_wipe"))
         kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "top" and adm:
         with db_lock, db() as c:
@@ -516,7 +538,7 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
         for idx, r in enumerate(rows, 1):
             who = "@" + r["username"] if r["username"] else f"id{r['user_id']}"
             lines.append(f"{idx}. {who} — честь {r['honor']} | солн. {r['money']}")
-        txt = pref + "Лидерборд по чести (только для Главного):\n" + ("\n".join(lines) if lines else "Пусто")
+        txt = pref + "Лидерборд по чести:\n" + ("\n".join(lines) if lines else "Пусто")
         kb.add(types.InlineKeyboardButton("Назад в пульт", callback_data="nav:admin"))
         kb.add(types.InlineKeyboardButton("В главное меню", callback_data="nav:main"))
     elif menu == "fin_top" and adm:
@@ -554,11 +576,14 @@ def show_menu(chat_id, msg_id, tg_user, menu, note=""):
     elif menu == "bank":
         rate = state_val("kotollar_rate")
         tr = int(state_val("treasury"))
+        dm = int(state_val("ded_moroz_fund"))
         txt = (
             f"{pref}Банк ({COUNTRY_NAME})\n"
             f"Баланс: {u['money']} | Котоллары: {u['kotollars']:.2f}\n"
-            f"Курс котоллара: {rate:.2f} | Казна ЦБ: {tr}"
+            f"Курс котоллара: {rate:.2f} | Казна ЦБ: {tr}\n"
+            f"🎅 Новогодний фонд Деда Мороза: {dm} солн."
         )
+        kb.add(types.InlineKeyboardButton("🎅 Пожертвовать Деду Морозу (честь +50%)", callback_data="inp:donate_dm"))
         kb.add(types.InlineKeyboardButton("Перевести солнышки игроку", callback_data="inp:transfer"))
         kb.add(types.InlineKeyboardButton("Диаграмма: цена котоллара", callback_data="nav:rate_chart"))
         kb.add(types.InlineKeyboardButton("Оформить кредит", callback_data="nav:loan_take"))
@@ -695,6 +720,105 @@ def run_action(tg_user, act, payload):
                 "WHERE user_id = ?",
                 (bm, nh, nh, uid),
             )
+        elif act == "buy_biz":
+            if payload not in BUSINESSES:
+                return "Действие невозможно."
+            nm, price, inc = BUSINESSES[payload]
+            cur_cnt = u.get(payload) or 0
+            if cur_cnt >= MAX_BIZ_PER_TYPE:
+                return f"Достигнут лимит: не более {MAX_BIZ_PER_TYPE} бизнесов этого типа!"
+            if u["money"] < price:
+                return f"Недостаточно солнышек: нужно {price}."
+            new_last = u.get("last_biz_collect") or 0
+            if new_last <= 0:
+                new_last = now
+            c.execute(
+                f"UPDATE users SET money = money - ?, {payload} = {payload} + 1, last_biz_collect = ? "
+                "WHERE user_id = ?",
+                (price, new_last, uid),
+            )
+            msg = f"Куплено предприятие «{nm}» ({cur_cnt + 1}/{MAX_BIZ_PER_TYPE})! Доход +{inc} солн./ч."
+        elif act == "collect_biz":
+            gross, tax, net, hourly = calc_biz_income(u)
+            if hourly <= 0:
+                return "У вас пока нет бизнесов."
+            if net <= 0:
+                return "Прибыль ещё не накопилась — подождите немного."
+            c.execute(
+                "UPDATE users SET money = money + ?, last_biz_collect = ? WHERE user_id = ?",
+                (net, now, uid),
+            )
+            c.execute("UPDATE state SET v = v + ? WHERE k = 'treasury'", (float(tax),))
+            msg = f"Прибыль с бизнесов собрана: +{net} солн. (налог {tax} солн. ушёл в казну ЦБ)."
+        elif act == "donate_dm":
+            amt = int(payload)
+            if amt < 2 or u["money"] < amt:
+                return "Действие невозможно: проверьте баланс (минимум 2 солнышка)."
+            hon_gain = amt // 2
+            nh = u["honor"] + hon_gain
+            c.execute(
+                "UPDATE users SET money = money - ?, honor = ?, max_honor = MAX(max_honor, ?) WHERE user_id = ?",
+                (amt, nh, nh, uid),
+            )
+            c.execute("UPDATE state SET v = v + ? WHERE k = 'ded_moroz_fund'", (float(amt),))
+            msg = f"🎅 Вы пожертвовали {amt} солн. Деду Морозу и получили +{hon_gain} чести!"
+        elif act == "dm_from_treasury":
+            amt = int(payload)
+            tr = c.execute("SELECT v FROM state WHERE k = 'treasury'").fetchone()["v"]
+            if not adm or amt <= 0 or amt > tr:
+                return f"Невозможно: в казне ЦБ только {int(tr)} солнышек."
+            c.execute("UPDATE state SET v = v - ? WHERE k = 'treasury'", (float(amt),))
+            c.execute("UPDATE state SET v = v + ? WHERE k = 'ded_moroz_fund'", (float(amt),))
+            msg = f"🎅 В фонд Деда Мороза переведено {amt} солн. из казны ЦБ."
+        elif act == "dm_from_air":
+            amt = int(payload)
+            if not adm or amt <= 0:
+                return "Сумма должна быть больше 0."
+            c.execute("UPDATE state SET v = v + ? WHERE k = 'ded_moroz_fund'", (float(amt),))
+            msg = f"🎅 В фонд Деда Мороза добавлено {amt} солн. из воздуха."
+        elif act == "dm_distribute":
+            if not adm:
+                return "Действие невозможно."
+            dm = int(c.execute("SELECT v FROM state WHERE k = 'ded_moroz_fund'").fetchone()["v"])
+            players = c.execute("SELECT user_id FROM users WHERE disqualified = 0").fetchall()
+            if not players or dm < len(players):
+                return f"Недостаточно средств в фонде ({dm} солн.) для раздачи {len(players)} игрокам."
+            share = dm // len(players)
+            rem = dm - share * len(players)
+            c.execute("UPDATE users SET money = money + ? WHERE disqualified = 0", (share,))
+            c.execute("UPDATE state SET v = ? WHERE k = 'ded_moroz_fund'", (float(rem),))
+            for p in players:
+                try:
+                    bot.send_message(
+                        p["user_id"],
+                        f"🎅 С Новым годом от Деда Мороза Республики Подсолнухов!\n"
+                        f"Вам начислен праздничный подарок: +{share} солнышек!",
+                    )
+                except Exception:
+                    pass
+            msg = f"🎅 Фонд распределён! {len(players)} граждан получили по {share} солнышек (остаток {rem})."
+        elif act == "god_wipe":
+            if not adm:
+                return "Действие невозможно."
+            c.execute("DELETE FROM users")
+            c.execute("DELETE FROM inventory")
+            c.execute("DELETE FROM loans")
+            c.execute("DELETE FROM rate_history")
+            c.execute("DELETE FROM banned_users")
+            c.execute("UPDATE state SET v = 0 WHERE k = 'treasury'")
+            c.execute("UPDATE state SET v = 0 WHERE k = 'ded_moroz_fund'")
+            c.execute("UPDATE state SET v = 50 WHERE k = 'kotollar_rate'")
+            c.execute("UPDATE state SET v = ? WHERE k = 'rate_updated_at'", (now,))
+            record_rate(c, 50.0, now)
+            uname = (tg_user.username or "").lower()
+            c.execute(
+                "INSERT INTO users (user_id, username, has_passport, quest_stage, vip_perk, last_daily) "
+                "VALUES (?, ?, 1, 3, 1, ?)",
+                (ADMIN_ID, uname, now),
+            )
+            add_item(c, ADMIN_ID, "case", 2)
+            add_item(c, ADMIN_ID, "tea", 2)
+            msg = "⚠️ Полный вайп базы данных выполнен! Все игроки, бизнесы, кредиты и казна сброшены."
         elif act == "daily_bonus":
             if now < u["cd_bonus"]:
                 return f"Бонус дня доступен через {fmt_sec(u['cd_bonus'] - now)}."
@@ -792,25 +916,31 @@ def run_action(tg_user, act, payload):
                 "VALUES (?, ?, ?, ?, ?)",
                 (uid, float(amt), now, now, now + 1728000),
             )
-elif act == "pay_loan":
-        pay = rem_int if raw == "all" else min(rem_int, int(raw))
-        if pay <= 0 or u["money"] < pay:
-            return "Действие невозможно."
-        c.execute("UPDATE users SET money = money - ? WHERE user_id = ?", (pay, uid))
-        if ln["remaining"] - pay <= 0.5:
-            c.execute("DELETE FROM loans WHERE id = ?", (ln["id"],))
-        else:
-            c.execute("UPDATE loans SET remaining = remaining - ? WHERE id = ?", (pay, ln["id"]))
-    elif act == "buy_kot":
-        if sol <= 0 or u["money"] < sol:
-            return "Действие невозможно."
-        rate = c.execute("SELECT v FROM state WHERE k = 'kotollar_rate'").fetchone()["v"]
-        tax = int(round(sol * 0.1))
-        c.execute(
-            "UPDATE users SET money = money - ?, kotollars = kotollars + ? WHERE user_id = ?",
-            (sol, (sol - tax) / rate, uid)
-        )
-        c.execute("UPDATE state SET v = v + ? WHERE k = 'treasury'", (tax,))
+        elif act == "pay_loan":
+            lid, raw = payload
+            ln = c.execute("SELECT * FROM loans WHERE id = ? AND user_id = ?", (lid, uid)).fetchone()
+            if not ln:
+                return "Кредит не найден."
+            rem_int = int(round(ln["remaining"]))
+            pay = rem_int if raw == "all" else min(rem_int, int(raw))
+            if pay <= 0 or u["money"] < pay:
+                return "Действие невозможно."
+            c.execute("UPDATE users SET money = money - ? WHERE user_id = ?", (pay, uid))
+            if ln["remaining"] - pay <= 0.5:
+                c.execute("DELETE FROM loans WHERE id = ?", (ln["id"],))
+            else:
+                c.execute("UPDATE loans SET remaining = remaining - ? WHERE id = ?", (pay, ln["id"]))
+        elif act == "buy_kot":
+            sol = int(payload)
+            if sol <= 0 or u["money"] < sol:
+                return "Действие невозможно."
+            rate = c.execute("SELECT v FROM state WHERE k = 'kotollar_rate'").fetchone()["v"]
+            tax = int(round(sol * 0.1))
+            c.execute(
+                "UPDATE users SET money = money - ?, kotollars = kotollars + ? WHERE user_id = ?",
+                (sol, (sol - tax) / rate, uid),
+            )
+            c.execute("UPDATE state SET v = v + ? WHERE k = 'treasury'", (float(tax),))
         elif act == "sell_kot":
             kot = float(payload)
             if kot <= 0 or u["kotollars"] < kot:
@@ -1020,7 +1150,7 @@ elif act == "pay_loan":
             nh = max(0, u["honor"] + dhon)
             c.execute(
                 f"UPDATE users SET money = money + ?, honor = ?, max_honor = MAX(max_honor, ?), "
-    f"hp = MAX(0, hp - ?), {col} = ? WHERE user_id = ?",
+                f"hp = MAX(0, hp - ?), {col} = ? WHERE user_id = ?",
                 (pay - tax, nh, nh, dhp, now + cd, uid),
             )
             c.execute("UPDATE state SET v = v + ? WHERE k = 'treasury'", (float(tax),))
@@ -1059,6 +1189,42 @@ def on_text(m):
             return
         bet = int(raw)
         confirm(m.chat.id, None, m.from_user.id, f"Сыграть в казино на {bet} солнышек", "casino", bet, "casino")
+    elif st == "donate_dm":
+        if not raw.isdigit() or int(raw) < 2:
+            bot.send_message(m.chat.id, "Введите целое число солнышек (минимум 2).")
+            return
+        amt = int(raw)
+        confirm(
+            m.chat.id,
+            None,
+            m.from_user.id,
+            f"Пожертвовать {amt} солн. Деду Морозу (+{amt // 2} чести)",
+            "donate_dm",
+            amt,
+            "bank",
+        )
+    elif st == "dm_from_treasury" and adm and raw.isdigit():
+        amt = int(raw)
+        confirm(
+            m.chat.id,
+            None,
+            m.from_user.id,
+            f"Перевести {amt} солн. из казны в фонд Деда Мороза",
+            "dm_from_treasury",
+            amt,
+            "ded_moroz",
+        )
+    elif st == "dm_from_air" and adm and raw.isdigit():
+        amt = int(raw)
+        confirm(
+            m.chat.id,
+            None,
+            m.from_user.id,
+            f"Добавить {amt} солн. из воздуха в фонд Деда Мороза",
+            "dm_from_air",
+            amt,
+            "ded_moroz",
+        )
     elif st in ("transfer", "admin_grant"):
         parts = raw.split()
         if len(parts) != 2 or not parts[1].isdigit():
@@ -1170,12 +1336,15 @@ def on_cb(call):
             show_menu(cid, mid, call.from_user, t, note)
     elif d.startswith("inp:"):
         k = d[4:]
-        if (k.startswith("admin_") or k.startswith("god_")) and not adm:
+        if (k.startswith("admin_") or k.startswith("god_") or k.startswith("dm_")) and not adm:
             show_menu(cid, mid, call.from_user, "main", "Действие невозможно.")
             return
         waiting_input[uid] = k
         prompts = {
             "casino_custom": "Введите свою ставку (целое число от 1 до 50000):",
+            "donate_dm": "🎅 Введите сумму пожертвования Деду Морозу (честь = половина суммы):",
+            "dm_from_treasury": "Введите сумму для перевода из казны ЦБ в фонд Деда Мороза:",
+            "dm_from_air": "Введите сумму для пополнения фонда Деда Мороза из воздуха:",
             "transfer": "Введите в чат: @username сумма",
             "admin_grant": "Введите в чат: @username сумма",
             "admin_honor": "Введите в чат: @username количество (можно с минусом)",
@@ -1201,6 +1370,21 @@ def on_cb(call):
             show_menu(cid, mid, call.from_user, "perks", "Действие невозможно.")
             return
         confirm(cid, mid, uid, f"Купить {PERKS[pk][0]} ({PERKS[pk][1]})", "buy_perk", pk, "perks")
+    elif d == "act:biz_max":
+        show_menu(cid, mid, call.from_user, "biz", f"Достигнут лимит: максимум {MAX_BIZ_PER_TYPE} бизнеса этого типа.")
+    elif d.startswith("act:buy_biz:"):
+        bk = d.split(":")[2]
+        if bk not in BUSINESSES:
+            return
+        nm, pr, _ = BUSINESSES[bk]
+        confirm(cid, mid, uid, f"Купить бизнес «{nm}» за {pr} солнышек", "buy_biz", bk, "biz")
+    elif d == "act:collect_biz":
+        note = run_action(call.from_user, "collect_biz", None)
+        show_menu(cid, mid, call.from_user, "biz", note)
+    elif d == "act:dm_distribute" and adm:
+        confirm(cid, mid, uid, "Раздать весь фонд Деда Мороза поровну всем игрокам", "dm_distribute", None, "ded_moroz")
+    elif d == "act:god_wipe" and adm:
+        confirm(cid, mid, uid, "ПОЛНОСТЬЮ ОБНУЛИТЬ ВСЮ БАЗУ ДАННЫХ (ВАЙП)", "god_wipe", None, "god")
     elif d.startswith("act:casino:"):
         bet = int(d.split(":")[2])
         confirm(cid, mid, uid, f"Сыграть в казино на {bet} солнышек", "casino", bet, "casino")
@@ -1241,7 +1425,7 @@ def on_cb(call):
         confirm(cid, mid, uid, OFFICIAL_JOBS[k][0], "ojob", k, "official_jobs")
     elif d == "act:dorm":
         confirm(cid, mid, uid, "Отдохнуть в общаге (400)", "dorm", None, "dorm")
-        
+
 threading.Thread(target=start_http, daemon=True).start()
 init_db()
 print("РП-бот запущен!")
@@ -1251,4 +1435,3 @@ while True:
     except Exception as e:
         print("Переподключение:", e)
         time.sleep(3)
-        
