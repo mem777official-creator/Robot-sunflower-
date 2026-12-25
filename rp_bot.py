@@ -804,7 +804,7 @@ def run_action(tg_user, act, payload):
     elif act == "buy_kot":
         if sol <= 0 or u["money"] < sol:
             return "Действие невозможно."
-        rate = c.execute("SELECT v FROM state WHERE k = 'rate'").fetchone()[0]
+        rate = c.execute("SELECT v FROM state WHERE k = 'kotollar_rate'").fetchone()["v"]
         tax = int(round(sol * 0.1))
         c.execute(
             "UPDATE users SET money = money - ?, kotollars = kotollars + ? WHERE user_id = ?",
